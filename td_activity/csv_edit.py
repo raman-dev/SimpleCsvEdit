@@ -106,9 +106,12 @@ match op.func:
         #cname takes priority if both present
         if op.colIndex == -1 and op.colName is None:
             raise ValueError("No colIndex or colName specified")
-        
+
+        with open(op.filename,"r+"):
         #check col outside num cols
         #assume first row is header row
+            if op.colName:
+                pass
 
         #if cname arg exists if cname not in header row raise error 
         #no col with name 
