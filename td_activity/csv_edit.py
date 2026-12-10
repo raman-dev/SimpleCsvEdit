@@ -144,7 +144,7 @@ match op.func:
                     #remove the quotes
                     if pattern.fullmatch(row[colIndex][1:-1]):
                         row[colIndex] = "\""+op.regexOut + "\""
-                        print(row)
+                        # print(row)
                 outputRows.append(",".join(row))
                 # print(line)
                 line = file.readline()
