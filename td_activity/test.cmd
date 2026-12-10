@@ -1,6 +1,6 @@
 @echo off
 prompt $_
-copy "accountactivity_2026.csv" "testInputFile.csv"
+copy "csvs\accountactivity_2026.csv" "testInputFile.csv"
 set file="testInputFile.csv"
 @echo on
 
@@ -8,17 +8,17 @@ set file="testInputFile.csv"
 @REM  fake file name
 py csv_edit.py -f "madeup/file.xyz\puta" -func pop
 
-@REM bad regex
+@REM  @REM bad regex
 py csv_edit.py -f %file% -func map -ci 0 --regexIn "TIM HORTONS*.\c][]" --regexOut "TIM HORTONS"
 
-@REM VALID VALUE OPERATION CHECKS
-@REM prepend a row
-py csv_edit.py -f %file% -func prepend --rowValues "some row value"
-@REM  remove the prepended row
-py csv_edit.py -f %file% -func pop
+@REM  @REM VALID VALUE OPERATION CHECKS
+@REM  @REM prepend a row
+@REM  py csv_edit.py -f %file% -func prepend --rowValues "some row value"
+@REM  @REM  remove the prepended row
+@REM  py csv_edit.py -f %file% -func pop
 
-@REM  map col values that match a regex to a particular value
-py csv_edit.py -f %file% -func map -ci 0 --regexIn "TIM HORTONS*" --regexOut "TIM HORTONS"
+@REM  map col valgues that match a regex to a particular value
+py csv_edit.py -f %file% -func map -ci 1 --regexIn "TIM HORTONS(.*)" --regexOut "TIM HORTONS"
 
 @echo off
 

@@ -65,6 +65,7 @@ class Operation:
 
     rowIndex:int  = -1
     colIndex:int = -1
+    colName: str = None
 
 op = Operation()
 parser.parse_args(namespace=op)
@@ -106,17 +107,53 @@ match op.func:
         #cname takes priority if both present
         if op.colIndex == -1 and op.colName is None:
             raise ValueError("No colIndex or colName specified")
-
-        with open(op.filename,"r+"):
+        
         #check col outside num cols
         #assume first row is header row
-            if op.colName:
-                pass
+        print(op.regexIn,op.regexOut)
+        pattern = re.compile(op.regexIn)
+        
+        outStr = ""
+        with open(op.filename,'r') as file:
+            firstLine = file.readline()
+            vals = firstLine.split(",")
+            colIndex = -1#
+            if not op.colName is None:
+                #check for colName
+                #convert to a column index
+                for i,v in enumerate(vals):
+                    # print(v.lower(),op.colName.lower())
+                    if v.lower() == op.colName.lower():
+                        colIndex = i
+                        break
+            if colIndex == -1 and op.colIndex == -1:
+                raise ValueError("No column name or valid column index provided")
+            #no colName provided use colIndex provided
+            if op.colIndex != -1 and colIndex == -1:
+                colIndex = op.colIndex
 
+            print(f"colIndex: {colIndex}")
+            outputRows =[firstLine]
+            #colName >> colIndex  iff both provided
+            line = file.readline()
+            while line != "":
+                row = line.split(",")
+                #check row has enough columns for index
+                if colIndex < len(row):
+                    #match 
+                    #remove the quotes
+                    if pattern.fullmatch(row[colIndex][1:-1]):
+                        row[colIndex] = "\""+op.regexOut + "\""
+                        print(row)
+                outputRows.append(",".join(row))
+                # print(line)
+                line = file.readline()
+            #rewrite name of open file 
+            with open(f'{op.filename[0:-4]}_edit.csv',"w",encoding="utf-8") as outFile:
+                outFile.writelines(outputRows)
         #if cname arg exists if cname not in header row raise error 
         #no col with name 
     case "pop":
         pass
     case "prepend":
         pass
-
