@@ -20,8 +20,9 @@ py csv_edit.py -f %file% -func map -ci 0 --regexIn "TIM HORTONS*.\c][]" --regexO
 @REM  map col valgues that match a regex to a particular value
 py csv_edit.py -f %file% -func map -ci 1 --regexIn "TIM HORTONS(.*)" --regexOut "TIM HORTONS"
 
+set file="testInputFile_edit.csv"
 @REM  map col valgues that match a regex to a particular value
-py csv_edit.py -f "testInputFile_edit.csv" -func map -ci 1 --regexIn "MCDONALD S(.*)" --regexOut "MCDONALD S"
+py csv_edit.py -f %file% -func map -ci 1 --regexIn "MCDONALD S(.*)" --regexOut "MCDONALD S"
 
 @echo off
 

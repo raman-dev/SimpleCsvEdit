@@ -149,6 +149,8 @@ match op.func:
                 # print(line)
                 line = file.readline()
             #rewrite name of open file 
+            # file.truncate(0)
+            # file.seek(0)   
             with open(f'{op.filename[0:-4]}_edit.csv',"w",encoding="utf-8") as outFile:
                 outFile.writelines(outputRows)
         #if cname arg exists if cname not in header row raise error 
