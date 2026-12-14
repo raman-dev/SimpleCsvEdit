@@ -50,7 +50,7 @@ parser.add_argument('-func',choices=['map','prepend','pop','trunc'],required=Tru
 
 #row col args
 parser.add_argument('-ri','-ridx','--rowIndex',type=int)
-parser.add_argument('-rv','-rvals','--rowValues',type=list)
+parser.add_argument('-rv','-rvals','--rowValues',action='extend',nargs="*")
 #no way to know really unless we know something about the data first
 parser.add_argument('-cn','-cname','--colName',type=str)
 parser.add_argument('-ci','-cidx','--colIndex',type=int)
@@ -66,6 +66,8 @@ class Operation:
     rowIndex:int  = -1
     colIndex:int = -1
     colName: str = None
+
+    rowValues: list = None
 
 op = Operation()
 parser.parse_args(namespace=op)
@@ -114,7 +116,7 @@ match op.func:
         pattern = re.compile(op.regexIn)
         
         outStr = ""
-        with open(op.filename,'r') as file:
+        with open(op.filename,'r+') as file:
             firstLine = file.readline()
             vals = firstLine.split(",")
             colIndex = -1#
@@ -123,7 +125,7 @@ match op.func:
                 #convert to a column index
                 for i,v in enumerate(vals):
                     # print(v.lower(),op.colName.lower())
-                    if v.lower() == op.colName.lower():
+                    if v.lower() == '"'+op.colName.lower() + '"':
                         colIndex = i
                         break
             if colIndex == -1 and op.colIndex == -1:
@@ -149,13 +151,32 @@ match op.func:
                 # print(line)
                 line = file.readline()
             #rewrite name of open file 
-            # file.truncate(0)
-            # file.seek(0)   
-            with open(f'{op.filename[0:-4]}_edit.csv',"w",encoding="utf-8") as outFile:
-                outFile.writelines(outputRows)
+            file.truncate(0)
+            file.seek(0)   
+            # with open(f'{op.filename[0:-4]}_edit.csv',"w",encoding="utf-8") as outFile:
+                # outFile.writelines(outputRows)
+            file.writelines(outputRows)
         #if cname arg exists if cname not in header row raise error 
         #no col with name 
     case "pop":
         pass
     case "prepend":
-        pass
+        #what does this do 
+        #prepend a row to the entire file 
+        if op.rowValues is None:
+            raise ValueError("--rowVals cannot be None")
+
+
+        with open(op.filename,'r+') as f:
+            lines = [",".join(['"' + str(x) +'"' for x in op.rowValues]) + "\n"]
+            lines += f.readlines()
+
+            f.truncate(0)
+            f.seek(0)
+
+            f.writelines(lines)
+
+"""
+    better solution?
+    
+"""
