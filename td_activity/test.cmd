@@ -24,12 +24,12 @@ py csv_edit.py -f %file% -func map -ci 1 --regexIn "TIM HORTONS(.*)" --regexOut 
 
 @REM  set file="testInputFile_edit.csv"
 @REM  map col valgues that match a regex to a particular value
-py csv_edit.py -f %file% -func map -ci 1 --regexIn "MCDONALD S(.*)" --regexOut "MCDONALD S"
+py csv_edit.py -f %file% -func map -cn vendor --regexIn "MCDONALD S(.*)" --regexOut "MCDONALD S"
 
 @REM  pause 
-py csv_edit.py -f %file% -func map -ci 1 --regexIn "ENDZIN(.*)" --regexOut "BET365"
-py csv_edit.py -f %file% -func map -ci 1 --regexIn "BET365 ENDZIN(.*)" --regexOut "BET365"
-py csv_edit.py -f %file% -func map -ci 1 --regexIn "BET365(.*)" --regexOut "BET365"
+py csv_edit.py -f %file% -func map -cn vendor --regexIn "ENDZIN(.*)" --regexOut "BET365"
+py csv_edit.py -f %file% -func map -cn vendor --regexIn "BET365 ENDZIN(.*)" --regexOut "BET365"
+py csv_edit.py -f %file% -func map -cn vendor --regexIn "BET365(.*)" --regexOut "BET365"
 
 py csv_edit.py -f %file% -func map -cn vendor --regexIn "FOOD BASICS(.*)" --regexOut "FOOD BASICS"
 @echo off
