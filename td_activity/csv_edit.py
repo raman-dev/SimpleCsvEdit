@@ -117,9 +117,10 @@ class OpDelegator:
     def handle(self,op: Operation):
         if not op.func in self.opHandlerMap:
             raise LookupError(f"No handler for function: {op.func}")
-         
-        self.opValidatorMap(op.func)(op.kwargs)
-        self.opHandlerMap[op.func](op.kwargs)
+
+        kwargs = vars(op)
+        self.opValidatorMap(op.func)(**kwargs)
+        self.opHandlerMap[op.func](op)
 
     def __no_validator(*args,**kwargs):
         pass 

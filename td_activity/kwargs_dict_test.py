@@ -10,4 +10,4 @@ argsAndKwargs({'a':0,'b':0})
 #pass to kwargs
 argsAndKwargs(params={'a':0,'b':0})
 #
-namedArgs(**{'arg0':25,'arg1':26})
+namedArgs(**{'arg0':25,'arg1':26,'arg2':27})
