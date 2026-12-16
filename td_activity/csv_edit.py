@@ -114,7 +114,7 @@ class OpDelegator:
             raise ValueError("Handler cannot be None and must be of type OpHandler")
         self.handlerMap[handler.name] = handler
 
-    def handle(self,op: Operation):
+    def delegate(self,op: Operation):
         if not op.func in self.handlerMap:
             raise LookupError(f"No handler for function: {op.func}")
 
@@ -163,8 +163,6 @@ class MapHandler(OpHandler):
                     if v.lower() == '"'+op.colName.lower() + '"':
                         colIndex = i
                         break
-            if colIndex == -1 and op.colIndex == -1:
-                raise ValueError("No column name or valid column index provided")
             #no colName provided use colIndex provided
             if op.colIndex != -1 and colIndex == -1:
                 colIndex = op.colIndex
@@ -211,18 +209,39 @@ class PrependHandler(OpHandler):
             f.writelines(lines)
 
 class SimplifyHandler(OpHandler):
-    def validate(self,prefix:str,**kwargs):
-        pass
+    def validate(self,prefix:str,output: str,**kwargs):
+        if prefix is None or type(prefix) != str:
+            raise ValueError("prefix cannot be None and must be of type str")
+        
+        return True
 
-    def handle(self,op,**kwargs):
-        pass
+    def simplify(self,row):
+        newrow = row
+        return newrow
+
+    def handle(self,op,**kwargs):    
+        prefix = op.prefix
+        output = op.output
+        with open(op.filename,'r+') as f:
+            newlines = []
+            line = f.readline()
+            while line != "":
+                if prefix != "":
+                    if line.startswith(prefix):
+                        newlines.append(line.replace(prefix, output))
+                else:
+                    newlines.append(self.simplify(line))
+            f.truncate(0)
+            f.seek(0)
+
+            f.writelines(newlines)
 
 delegator = OpDelegator()
 delegator.register(MapHandler("map"))
 delegator.register(PrependHandler("prepend"))
 delegator.register(SimplifyHandler("simplify"))
 
-delegator.handle(op)
+delegator.delegate(op)
 
 """
     better solution?
