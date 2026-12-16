@@ -93,134 +93,114 @@ class ValidationError(ValueError):
 #perform the operation
 #validate all required params available for particular op
 
+
+class OpHandler:
+    def __init__(self, name):
+        self.name = name
+    def validate(**kwargs):
+        pass
+    def handle(*args,**kwargs):
+        pass
+
+
 class OpDelegator:
     """docstring for OpDelegator."""
     def __init__(self):
-        self.opHandlerMap = {}
-        self.opValidatorMap = {}
+        self.handlerMap = {}
 
-
-    def register(self,name: str, handler,validator = None):
-        if name is None or type(name) != str:
-            raise ValueError("Name cannot be none and must be of type string")
-        
-        if handler is None or not callable(handler):
-            raise ValueError("Handler cannot be None and must be of a function")
-
-        if not validator is None and callable(validator):
-            raise ValueError("Validator is not a function")
-
-
-        self.opHandlerMap[name] = handler
-        self.opValidatorMap[name] = validator if not validator is None else self.__no_validator
+    def register(self,handler: OpHandler):
+        if handler is None or not isinstance(handler,OpHandler):
+            print(type(handler))
+            raise ValueError("Handler cannot be None and must be of type OpHandler")
+        self.handlerMap[handler.name] = handler
 
     def handle(self,op: Operation):
-        if not op.func in self.opHandlerMap:
+        if not op.func in self.handlerMap:
             raise LookupError(f"No handler for function: {op.func}")
 
-        kwargs = vars(op)
-        self.opValidatorMap(op.func)(**kwargs)
-        self.opHandlerMap[op.func](op)
-
-    def __no_validator(*args,**kwargs):
-        pass 
+        kwargs=vars(op)
+        print(kwargs)
+        self.handlerMap[op.func].validate(**kwargs)
+        self.handlerMap[op.func].handle(op)
     
 
-def mapArgValidator(regexIn: str,regexOut: str):
-    #map needs a regin and a regout with a ci or cname not both
-    #cname takes precedent over ci if both present
-    if op.regexIn is None or not isValidRegex(regexIn):
-        raise ValidationError(f"Invalid regexIn: {regexIn}")
+class MapHandler(OpHandler):
+    def validate(self,regexIn: str,regexOut: str,colIndex:int =-1,colName:str=None,**kwargs):
+        #map needs a regin and a regout with a ci or cname not both
+        #cname takes precedent over ci if both present
+        if regexIn is None or not isValidRegex(regexIn):
+            raise ValidationError(f"Invalid regexIn: {regexIn}")
+            
+        if regexOut is None or not isValidRegex(regexOut):
+            raise ValidationError(f"Invalid regexOut: {regexOut}")
         
-    if op.regexOut is None or not isValidRegex(regexOut):
-        raise ValidationError(f"Invalid regexOut: {regexOut}")
+        #map 
+        #valid filename
+        #valid regixin
+        #valid regixout
+        #check valid ci or cname
+        #cname takes priority if both present
+        if colIndex == -1 and colName is None:
+            raise ValueError("No colIndex or colName specified")
+
+        return True
     
-    #map 
-    #valid filename
-    #valid regixin
-    #valid regixout
-    #check valid ci or cname
-    #cname takes priority if both present
-    if op.colIndex == -1 and op.colName is None:
-        raise ValueError("No colIndex or colName specified")
+    def handle(self,op,**kwargs):
+        #check col outside num cols
+        #assume first row is header row
+        print(op.regexIn,op.regexOut)
+        pattern = re.compile(op.regexIn)
+        
+        with open(op.filename,'r+') as file:
+            firstLine = file.readline()
+            vals = firstLine.split(",")
+            colIndex = -1#
+            if not op.colName is None:
+                #check for colName
+                #convert to a column index
+                for i,v in enumerate(vals):
+                    # print(v.lower(),op.colName.lower())
+                    if v.lower() == '"'+op.colName.lower() + '"':
+                        colIndex = i
+                        break
+            if colIndex == -1 and op.colIndex == -1:
+                raise ValueError("No column name or valid column index provided")
+            #no colName provided use colIndex provided
+            if op.colIndex != -1 and colIndex == -1:
+                colIndex = op.colIndex
 
-    return True
-
-def mapHandler(op):
-
-    #check col outside num cols
-    #assume first row is header row
-    print(op.regexIn,op.regexOut)
-    pattern = re.compile(op.regexIn)
-    
-    with open(op.filename,'r+') as file:
-        firstLine = file.readline()
-        vals = firstLine.split(",")
-        colIndex = -1#
-        if not op.colName is None:
-            #check for colName
-            #convert to a column index
-            for i,v in enumerate(vals):
-                # print(v.lower(),op.colName.lower())
-                if v.lower() == '"'+op.colName.lower() + '"':
-                    colIndex = i
-                    break
-        if colIndex == -1 and op.colIndex == -1:
-            raise ValueError("No column name or valid column index provided")
-        #no colName provided use colIndex provided
-        if op.colIndex != -1 and colIndex == -1:
-            colIndex = op.colIndex
-
-        print(f"colIndex: {colIndex}")
-        outputRows =[firstLine]
-        #colName >> colIndex  iff both provided
-        line = file.readline()
-        while line != "":
-            row = line.split(",")
-            #check row has enough columns for index
-            if colIndex < len(row):
-                #match 
-                #remove the quotes
-                if pattern.fullmatch(row[colIndex][1:-1]):
-                    row[colIndex] = "\""+op.regexOut + "\""
-                    # print(row)
-            outputRows.append(",".join(row))
-            # print(line)
+            print(f"colIndex: {colIndex}")
+            outputRows =[firstLine]
+            #colName >> colIndex  iff both provided
             line = file.readline()
-        #rewrite name of open file 
-        file.truncate(0)
-        file.seek(0)   
-        # with open(f'{op.filename[0:-4]}_edit.csv',"w",encoding="utf-8") as outFile:
-            # outFile.writelines(outputRows)
-        file.writelines(outputRows)
-    #if cname arg exists if cname not in header row raise error 
-    #no col with name 
+            while line != "":
+                row = line.split(",")
+                #check row has enough columns for index
+                if colIndex < len(row):
+                    #match 
+                    #remove the quotes
+                    if pattern.fullmatch(row[colIndex][1:-1]):
+                        row[colIndex] = "\""+op.regexOut + "\""
+                        # print(row)
+                outputRows.append(",".join(row))
+                # print(line)
+                line = file.readline()
+            #rewrite name of open file 
+            file.truncate(0)
+            file.seek(0)   
+            # with open(f'{op.filename[0:-4]}_edit.csv',"w",encoding="utf-8") as outFile:
+                # outFile.writelines(outputRows)
+            file.writelines(outputRows)
+        #if cname arg exists if cname not in header row raise error 
+        #no col with name 
 
-delegator = OpDelegator()
-delegator.register("map",mapHandler,mapArgValidator)
-
-delegator.handle(op)
-match op.func:
-    # case "simplify":
-    #     """
-    #         remove excess spaces in column values 
-    #         only single spaced values
-    #     """
-    #     """
-    #         if prefix is there then out must also be there 
-    #     """
-
-    #     if not hasValidArgs(op.func):
-    #         raise ValidationError("Invalid arguments passed")
-    case "pop":
-        pass
-    case "prepend":
+class PrependHandler(OpHandler):
+    def validate(self,rowValues: list,**kwargs):
         #what does this do 
         #prepend a row to the entire file 
-        if op.rowValues is None:
+        if rowValues is None:
             raise ValueError("--rowVals cannot be None")
-
-
+    def handle(self,op,**kwargs):
         with open(op.filename,'r+') as f:
             lines = [",".join(['"' + str(x) +'"' for x in op.rowValues]) + "\n"]
             lines += f.readlines()
@@ -229,6 +209,20 @@ match op.func:
             f.seek(0)
 
             f.writelines(lines)
+
+class SimplifyHandler(OpHandler):
+    def validate(self,prefix:str,**kwargs):
+        pass
+
+    def handle(self,op,**kwargs):
+        pass
+
+delegator = OpDelegator()
+delegator.register(MapHandler("map"))
+delegator.register(PrependHandler("prepend"))
+delegator.register(SimplifyHandler("simplify"))
+
+delegator.handle(op)
 
 """
     better solution?
