@@ -47,7 +47,7 @@ parser.add_argument('-out','--output',type=str)
 # parser.add_argument('-prepend',action='store_true')
 # parser.add_argument('-pop',action='store_true')
 # parser.add_argument('-trunc',action='store_true')
-parser.add_argument('-func',choices=['map','prepend','pop','trunc'],required=True)
+parser.add_argument('-func',choices=['map','prepend','pop','trunc','simplify'],required=True)
 
 #row col args
 parser.add_argument('-ri','-ridx','--rowIndex',type=int)
@@ -69,6 +69,8 @@ class Operation:
     colName: str = None
 
     rowValues: list = None
+    prefix:str = None
+    output:str = None
 
 op = Operation()
 parser.parse_args(namespace=op)
@@ -210,27 +212,37 @@ class PrependHandler(OpHandler):
 
 class SimplifyHandler(OpHandler):
     def validate(self,prefix:str,output: str,**kwargs):
-        if prefix is None or type(prefix) != str:
+        if not prefix is None and type(prefix) != str:
             raise ValueError("prefix cannot be None and must be of type str")
-        
+
+        if prefix and (output is None or type(output) != str):
+            raise ValueError("Must specify output of type str with prefix arg")
+
         return True
 
-    def simplify(self,row):
-        newrow = row
-        return newrow
+    """
+    take long space strings and shrink them to size 1 space strings
+    """
+    def simplify(self,row:str ):
+        newrow = re.sub(re.compile(r'\s+')," ",row)#convert multispace gaps to single space
+        newrow = re.sub(re.compile(r'\s+\_[A-Z](\s*)'),"",newrow)#remove any random _(SINGLE char) strings
+        newrow = re.sub(re.compile(r'(\s+)#[0-9]+(\s*)'),"",newrow)#remove any #(SOME integer) strings 
+        # print(f'before: {row}' + f'after: {newrow}\n')
+        return newrow + "\n"
 
     def handle(self,op,**kwargs):    
         prefix = op.prefix
         output = op.output
         with open(op.filename,'r+') as f:
             newlines = []
-            line = f.readline()
-            while line != "":
-                if prefix != "":
+            line = self.simplify(f.readline())
+            while line != "\n":
+                if prefix and prefix != "":
                     if line.startswith(prefix):
                         newlines.append(line.replace(prefix, output))
                 else:
-                    newlines.append(self.simplify(line))
+                    newlines.append(line)
+                line = self.simplify(f.readline())
             f.truncate(0)
             f.seek(0)
 
