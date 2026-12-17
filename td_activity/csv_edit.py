@@ -39,9 +39,9 @@ parser = argparse.ArgumentParser(
 
 parser.add_argument('-f','--filename',required=True,type=str)
 parser.add_argument('-rin','-regIn','--regexIn',type=str)
-parser.add_argument('-rout','-regOut','--regexOut',type=str)
 parser.add_argument('-pre','--prefix',type=str)#match prefix
 parser.add_argument('-out','--output',type=str) 
+parser.add_argument('-repl','--replace',type=str)
 #function flag no args
 # parser.add_argument('-map',action='store_true')
 # parser.add_argument('-prepend',action='store_true')
@@ -62,7 +62,6 @@ class Operation:
     func:str = None
     
     regexIn:str = None
-    regexOut:str = None
 
     rowIndex:int  = -1
     colIndex:int = -1
@@ -71,11 +70,12 @@ class Operation:
     rowValues: list = None
     prefix:str = None
     output:str = None
+    replace:str = None
 
 op = Operation()
 parser.parse_args(namespace=op)
 
-print(f'args => {op}')
+# print(f'args => {op}')
 p = Path(op.filename)
 
 if not p.is_file():
@@ -112,8 +112,7 @@ class OpDelegator:
 
     def register(self,handler: OpHandler):
         if handler is None or not isinstance(handler,OpHandler):
-            print(type(handler))
-            raise ValueError("Handler cannot be None and must be of type OpHandler")
+            raise ValueError(f"Handler is of type {type(handler)}, Handler cannot be None and must be of type OpHandler")
         self.handlerMap[handler.name] = handler
 
     def delegate(self,op: Operation):
@@ -121,20 +120,20 @@ class OpDelegator:
             raise LookupError(f"No handler for function: {op.func}")
 
         kwargs=vars(op)
-        print(kwargs)
+        # print(kwargs)
         self.handlerMap[op.func].validate(**kwargs)
         self.handlerMap[op.func].handle(op)
     
 
 class MapHandler(OpHandler):
-    def validate(self,regexIn: str,regexOut: str,colIndex:int =-1,colName:str=None,**kwargs):
+    def validate(self,regexIn: str,replace: str,colIndex:int =-1,colName:str=None,**kwargs):
         #map needs a regin and a regout with a ci or cname not both
         #cname takes precedent over ci if both present
         if regexIn is None or not isValidRegex(regexIn):
             raise ValidationError(f"Invalid regexIn: {regexIn}")
             
-        if regexOut is None or not isValidRegex(regexOut):
-            raise ValidationError(f"Invalid regexOut: {regexOut}")
+        if replace is None or not isValidRegex(replace):
+            raise ValidationError(f"Invalid replace: {replace}")
         
         #map 
         #valid filename
@@ -150,7 +149,7 @@ class MapHandler(OpHandler):
     def handle(self,op,**kwargs):
         #check col outside num cols
         #assume first row is header row
-        print(op.regexIn,op.regexOut)
+        # print(op.regexIn,op.replace)
         pattern = re.compile(op.regexIn)
         
         with open(op.filename,'r+') as file:
@@ -162,14 +161,18 @@ class MapHandler(OpHandler):
                 #convert to a column index
                 for i,v in enumerate(vals):
                     # print(v.lower(),op.colName.lower())
-                    if v.lower() == '"'+op.colName.lower() + '"':
+                    t = v 
+                    #check quote encapsulated
+                    if t[0] == t[-1] and t[0] == '"':
+                        t = v[1:-1]
+                    if t.lower() == op.colName.lower():
                         colIndex = i
                         break
             #no colName provided use colIndex provided
             if op.colIndex != -1 and colIndex == -1:
                 colIndex = op.colIndex
 
-            print(f"colIndex: {colIndex}")
+            # print(f"colIndex: {colIndex}")
             outputRows =[firstLine]
             #colName >> colIndex  iff both provided
             line = file.readline()
@@ -179,9 +182,17 @@ class MapHandler(OpHandler):
                 if colIndex < len(row):
                     #match 
                     #remove the quotes
-                    if pattern.fullmatch(row[colIndex][1:-1]):
-                        row[colIndex] = "\""+op.regexOut + "\""
+                    t = row[colIndex]
+                    quoteWrap = t[0] == t[-1] and t[0] == '"'
+                    
+                    if quoteWrap:
+                        t = t[1:-1]
+                    if pattern.fullmatch(t):
+                        row[colIndex] = op.replace
                         # print(row)
+                        if quoteWrap:
+                            row[colIndex] = '"' + op.replace+'"' 
+
                 outputRows.append(",".join(row))
                 # print(line)
                 line = file.readline()
@@ -211,11 +222,11 @@ class PrependHandler(OpHandler):
             f.writelines(lines)
 
 class SimplifyHandler(OpHandler):
-    def validate(self,prefix:str,output: str,**kwargs):
+    def validate(self,prefix:str,replace: str,**kwargs):
         if not prefix is None and type(prefix) != str:
             raise ValueError("prefix cannot be None and must be of type str")
 
-        if prefix and (output is None or type(output) != str):
+        if prefix and (replace is None or type(replace) != str):
             raise ValueError("Must specify output of type str with prefix arg")
 
         return True
@@ -224,25 +235,42 @@ class SimplifyHandler(OpHandler):
     take long space strings and shrink them to size 1 space strings
     """
     def simplify(self,row:str ):
-        newrow = re.sub(re.compile(r'\s+')," ",row)#convert multispace gaps to single space
-        newrow = re.sub(re.compile(r'\s+\_[A-Z](\s*)'),"",newrow)#remove any random _(SINGLE char) strings
+        newrow = re.sub(re.compile(r'\s+'),' ',row)#convert multispace gaps to single space
+        newrow = re.sub(re.compile(r'\s*\_[A-Z](\s*)'),"",newrow)#remove any random _(SINGLE char) strings
         newrow = re.sub(re.compile(r'(\s+)#[0-9]+(\s*)'),"",newrow)#remove any #(SOME integer) strings 
         # print(f'before: {row}' + f'after: {newrow}\n')
-        return newrow + "\n"
+        return newrow
 
     def handle(self,op,**kwargs):    
         prefix = op.prefix
-        output = op.output
+        replace = op.replace
         with open(op.filename,'r+') as f:
             newlines = []
             line = self.simplify(f.readline())
-            while line != "\n":
-                if prefix and prefix != "":
-                    if line.startswith(prefix):
-                        newlines.append(line.replace(prefix, output))
-                else:
-                    newlines.append(line)
-                line = self.simplify(f.readline())
+            while line != "":
+                #split
+                newline = ""
+                #for comma separated value in this row
+                for colValue in line.split(","):
+                    newColValue = colValue
+                    if colValue != "":
+                        t = colValue
+                        quoteWrap = t[0] == t[-1] and t[0] == '"'
+                        #prefix is not none and not empty
+                        if prefix and prefix != "":
+                            if colValue.strip('"').startswith(prefix):
+                                #what is a line a line is a csv line
+                                #value0,value1,value2
+                                #values are encapsulated by "value_x"
+                                newColValue = replace
+                                if quoteWrap:
+                                    newColValue = '"' + newColValue + '"'
+                    if newline != "":#not the first value
+                        newline += ","
+                    #simplify the string
+                    newline += self.simplify(newColValue)
+                newlines.append(newline + "\n")
+                line = f.readline()
             f.truncate(0)
             f.seek(0)
 

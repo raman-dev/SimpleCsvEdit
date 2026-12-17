@@ -13,13 +13,13 @@ set file="testInputFile.csv"
 @REM  @REM bad regex
 @REM  py csv_edit.py -f %file% -func map -ci 0 --regexIn "TIM HORTONS*.\c][]" --regexOut "TIM HORTONS"
 
-@REM  @REM  @REM VALID VALUE OPERATION CHECKS
-@REM  @REM  @REM prepend a row
-@REM  py csv_edit.py -f %file% -func prepend --rowValues date vendor withdraw deposit balance
+@REM  @REM VALID VALUE OPERATION CHECKS
+@REM  @REM prepend a row
+py csv_edit.py -f %file% -func prepend --rowValues date vendor withdraw deposit balance
 @REM  @REM  @REM  remove the prepended row
 @REM  @REM  py csv_edit.py -f %file% -func pop
 
-@REM  @REM  map col valgues that match a regex to a particular value
+@REM  map col valgues that match a regex to a particular value
 @REM  py csv_edit.py -f %file% -func map -ci 1 --regexIn "TIM HORTONS(.*)" --regexOut "TIM HORTONS"
 
 @REM  @REM  set file="testInputFile_edit.csv"
@@ -27,14 +27,17 @@ set file="testInputFile.csv"
 @REM  py csv_edit.py -f %file% -func map -cn vendor --regexIn "MCDONALD S(.*)" --regexOut "MCDONALD S"
 
 @REM  @REM  pause 
-py csv_edit.py -f %file% -func map -cn vendor --regexIn "ENDZIN(.*)" --regexOut "BET365"
+py csv_edit.py -f %file% -func map -cn vendor --regexIn "ENDZIN(.*)" --replace "BET365"
 @REM  py csv_edit.py -f %file% -func map -cn vendor --regexIn "BET365 ENDZIN(.*)" --regexOut "BET365"
-py csv_edit.py -f %file% -func map -cn vendor --regexIn "BET365(.*)" --regexOut "BET365"
+py csv_edit.py -f %file% -func map -cn vendor --regexIn "BET365(.*)" --replace "BET365"
 
 @REM  py csv_edit.py -f %file% -func map -cn vendor --regexIn "FOOD BASICS(.*)" --regexOut "FOOD BASICS"
 
-
+@rem simplify the values remove unecessary spaces, remove numbers in the format #123, remove _[A-Z] random strings
 py csv_edit.py -f %file% -func simplify
+
+@rem replace any value tht starts with FOOD BASICS and change to just FOOD BASICS
+py csv_edit.py -f %file% -func simplify --prefix "FOOD BASICS" --replace "FOOD BASICS"
 @echo off
 
 prompt $p$g
