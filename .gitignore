@@ -1,3 +1,6 @@
 *.csv
-csvs\
+*.spec
+csvs
 update.bat
+build
+dist
