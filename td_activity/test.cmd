@@ -38,6 +38,9 @@ py csv_edit.py -f %file% -func simplify
 
 @rem replace any value tht starts with FOOD BASICS and change to just FOOD BASICS
 py csv_edit.py -f %file% -func simplify --prefix "FOOD BASICS" --replace "FOOD BASICS"
+
+@rem remove all char wrapping, strip a char from every value from front and back
+py csv_edit.py -f %file% -func strip --char "\""
 @echo off
 
 prompt $p$g
