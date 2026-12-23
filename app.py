@@ -4,11 +4,11 @@ import sys
 from datetime import datetime
 
 from pathlib import Path
-from os import listdir
+from os import listdir,getcwd
 from os.path import isfile,join
 
 
-st.set_page_config(layout="wide") 
+# st.set_page_config(layout="wide") 
 
 def noInputEnd():
     st.warning('No files or folder specified')
@@ -22,10 +22,14 @@ def validateInputs():
     # st.write(sys.argv)
     csvFiles = []
     p = Path(fpath)
-    if argCount > 1 and p.is_dir():
+    #check if fpath is parent directory
+    isDirectory = (p.is_dir() or getcwd().split("\\")[-1] == fpath)
+    if argCount > 1 and isDirectory:
+        if p.is_dir() == False:#then it is curr directory with relative path
+            fpath = getcwd()
         for fname in listdir(fpath):
-            print(fname)
             if isfile(fname) and fname[-3:] == 'csv':
+                print(fname)
                 csvFiles.append(join(fpath,fname))
     else:
         for i in range(1,argCount):
@@ -47,12 +51,12 @@ if len(sys.argv) > 1:
     csv_df = None
     for file in csvFiles:
         curr_df = pd.read_csv(file,header=0)
+        curr_df.columns = curr_df.columns.str.lower()
         if csv_df is None:
             csv_df = curr_df
         else:
             csv_df = pd.concat([csv_df,curr_df],ignore_index=True)
 
-    # st.write(csv_df)
     #grab all csvs 
     # csv_df = pd.read_csv(fpath,header=0)
     """
@@ -68,6 +72,7 @@ if len(sys.argv) > 1:
     """
 
     csv_df = csv_df.query('deposit < 1000 | withdraw < 1000 ')
+    # st.write(csv_df)
     # st.table(csv_df)
     # st.dataframe(csv_df.groupby(['date']))
     # deposits = csv_df[['date','deposit']].dropna()
@@ -79,25 +84,30 @@ if len(sys.argv) > 1:
     # monthly_withdraws = withdraws.groupby(lambda x: x[:-3]).sum()
     
     both = csv_df[['date','deposit','withdraw']].set_index('date')
-    monthly_both = both.groupby(lambda x: x[:-3]).sum()
-    monthly_both['net'] = monthly_both['deposit'] - monthly_both['withdraw']
+    monthly_net = both.groupby(lambda x: x[:-3]).sum()
+    monthly_net['net'] = monthly_net['deposit'] - monthly_net['withdraw']
     # st.table(monthly_both)
         
     st.bar_chart(
         data=pd.DataFrame({
-            'date': monthly_both.index,
-            'deposit':monthly_both['deposit'],
-            'withdraw':monthly_both['withdraw'],
-            'net':monthly_both['net']
+            'date': monthly_net.index,
+            'net':monthly_net['net']
         }),
         x='date',
-        color=["#3377dd","#ff0000","#00ff00"]
+        color=["#3377dd"]
     )
 
     """
     Find the top 5 most frequent expenses overall
     """
     st.write(csv_df['vendor'].value_counts()[:5])
+    net = csv_df[['vendor','withdraw','deposit']]
+    net = net.set_index('vendor')
+    net = net.groupby('vendor').sum()
+    net['net'] = net['deposit'] - net['withdraw']
+    st.write(net)
+
+    st.write(net['net'].max())
     """
     Net deposits\n
     Net withdrawals
