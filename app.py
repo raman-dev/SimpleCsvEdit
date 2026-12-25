@@ -23,14 +23,17 @@ def validateInputs():
     csvFiles = []
     p = Path(fpath)
     #check if fpath is parent directory
-    isDirectory = (p.is_dir() or getcwd().split("\\")[-1] == fpath)
+    isDirectory = (p.is_dir() or getcwd().split("\\")[-1] == fpath or fpath ==".")
     if argCount > 1 and isDirectory:
-        if p.is_dir() == False:#then it is curr directory with relative path
+        if p.is_dir() == False or fpath == ".":#then it is curr directory with relative path
             fpath = getcwd()
+        print("------CSV FILES------")
         for fname in listdir(fpath):
             if isfile(fname) and fname[-3:] == 'csv':
                 print(fname)
                 csvFiles.append(join(fpath,fname))
+        
+        print("------END------------")
     else:
         for i in range(1,argCount):
             if Path(sys.argv[i]).is_file() and sys.argv[i][-3:] == 'csv':
@@ -40,6 +43,26 @@ def validateInputs():
         noInputEnd()
 
     return csvFiles
+
+def getYearlyNet(dataframe,year):
+    #get yearly deposit withdraw and net for this year
+    df = dataframe.set_index('date')
+    yearGroup = df.groupby(lambda x:x[:4])
+    #get the group that equals year
+    maxYear = None
+    maxYearGroup = None
+    for name, group in yearGroup:
+        if maxYear is None:
+            maxYear = name
+            maxYearGroup = group
+        elif int(name) > int(maxYear):
+            maxYear = name
+            maxYearGroup = group
+
+
+    # net = maxYearGroup['deposit'] - maxYearGroup['withdraw']
+    st.write(maxYearGroup)
+    
 
 if len(sys.argv) > 1:
     #do what?
@@ -52,10 +75,14 @@ if len(sys.argv) > 1:
     for file in csvFiles:
         curr_df = pd.read_csv(file,header=0)
         curr_df.columns = curr_df.columns.str.lower()
+        st.write(file)
+        # st.write(curr_df)
         if csv_df is None:
             csv_df = curr_df
         else:
             csv_df = pd.concat([csv_df,curr_df],ignore_index=True)
+        st.write(csv_df.columns)
+        st.write(csv_df)
 
     #grab all csvs 
     # csv_df = pd.read_csv(fpath,header=0)
@@ -69,19 +96,29 @@ if len(sys.argv) > 1:
             2026 03
     
 
+          ----------------- 
+          year(most recent submitted)   | monthly avg      | weekly avg
+        | deposit | withdraw            | deposit  exp     | deposit  exp 
+          net: + $some_dollar amount    | avg_m    avg_m   | avg_w    avg_w
+
+          overall(from submitted data)                       
+          avg yearly                    |monthly avg       |weekly avg
+          deposit withdraw              |deposit exp       |avg_w  avg_w
+          net:                                              
+
+          graph of what?
+
+          this year monthly net if positive green bar 
+                                if negative  red   bar
+
+          weekly, yearly
     """
 
     csv_df = csv_df.query('deposit < 1000 | withdraw < 1000 ')
-    # st.write(csv_df)
-    # st.table(csv_df)
-    # st.dataframe(csv_df.groupby(['date']))
-    # deposits = csv_df[['date','deposit']].dropna()
-    # withdraws = csv_df[['date','withdraw']].dropna()
-    # deposits = deposits.set_index('date')
-    # withdraws = withdraws.set_index('date')
-    # st.table(deposits)
-    # monthly_deposits = deposits.groupby(lambda x: x[:-3]).sum()#datetime.fromisoformat(x).strftime("%B"))#sum the deposits for each yyyy-mm
-    # monthly_withdraws = withdraws.groupby(lambda x: x[:-3]).sum()
+    
+    mostRecentYear = csv_df['date'].max().split("-")[0]
+    leastRecentYear = csv_df['date'].min().split("-")[0]
+    getYearlyNet(csv_df,mostRecentYear)
     
     both = csv_df[['date','deposit','withdraw']].set_index('date')
     monthly_net = both.groupby(lambda x: x[:-3]).sum()
