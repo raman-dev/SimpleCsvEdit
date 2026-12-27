@@ -169,6 +169,30 @@ def showMonthlyChange(df):
     monthlyNetBarChartInput["date"] = monthly_net["net"].index
     showBarNetChart(monthlyNetBarChartInput, "Overall Monthly Net",chartStretch=True)
 
+@st.fragment
+def showExpenseTables(df,n):
+    """
+    Purpose: n
+    """
+    
+    net = df[["vendor", "withdraw", "deposit"]]
+    net = net.set_index("vendor")
+    net = net.groupby("vendor").sum()
+    net["net"] = net["deposit"] - net["withdraw"]#net change
+    net['count']=df['vendor'].value_counts()#frequency
+
+    freqCol,maxExpCol = st.columns(2)
+
+    netCount = net[['net','count']]
+    nFrequent = netCount.nlargest(n,['count'])
+    nLargestExpense = netCount.nsmallest(n,['net'])
+    
+    with freqCol.card(label="Overall Most Frequent Expenses"):
+        st.table(nFrequent)
+
+    with maxExpCol.card(label="Overall Largest Expenses"):
+        st.table(nLargestExpense)
+    
 if len(sys.argv) > 1:
     # do what?
     # only support multi files or single path
@@ -192,32 +216,32 @@ if len(sys.argv) > 1:
 
     # grab all csvs
     # csv_df = pd.read_csv(fpath,header=0)
+    #Removed any deposits and withdraws more than 1000
     """
-    Removed any deposits and withdraws more than 1000
+    Notes   
 
         create a dataframe like this 
-            date     deposit     withdraw
-            2026 01    some_val   some_val
-            2026 02     
-            2026 03
-    
+        date     deposit     withdraw
+        2026 01    some_val   some_val
+        2026 02     
+        2026 03
 
-          ----------------- 
-          year(most recent submitted)   | monthly avg      | weekly avg
-        | deposit | withdraw            | deposit  exp     | deposit  exp 
-          net: + $some_dollar amount    | avg_m    avg_m   | avg_w    avg_w
+        ----------------- 
+        year(most recent submitted)   | monthly avg      | weekly avg
+        deposit | withdraw            | deposit  exp     | deposit  exp 
+        net: + $some_dollar amount    | avg_m    avg_m   | avg_w    avg_w
 
-          overall(from submitted data)                       
-          avg yearly                    |monthly avg       |weekly avg
-          deposit withdraw              |deposit exp       |avg_w  avg_w
-          net:                                              
+        overall(from submitted data)                       
+        avg yearly                    |monthly avg       |weekly avg
+        deposit withdraw              |deposit exp       |avg_w  avg_w
+        net:                                              
 
-          graph of what?
+        graph of what?
 
-          this year monthly net if positive green bar 
-                                if negative  red   bar
+        this year monthly net if positive green bar 
+                            if negative  red   bar
 
-          weekly, yearly
+        weekly, yearly
     """
 
     csv_df = csv_df.query("deposit < 1000 | withdraw < 1000 ")
@@ -229,18 +253,15 @@ if len(sys.argv) > 1:
     showMonthlyChange(csv_df)
     showYearlyChange(csv_df)
     
-    """
-    Find the top 5 most frequent expenses overall
-    """
-    st.write(csv_df["vendor"].value_counts()[:5])
-    net = csv_df[["vendor", "withdraw", "deposit"]]
-    net = net.set_index("vendor")
-    net = net.groupby("vendor").sum()
-    net["net"] = net["deposit"] - net["withdraw"]
-    # st.write(net)
     
-
-    # st.write(net["net"].max())
+    #Find the top 5 most frequent expenses overall
+    nMost = st.slider("N Most Frequent/Largest",
+                      width=320,
+                      min_value=3,
+                      max_value=10,
+                      value=5)
+    showExpenseTables(csv_df,nMost)
+    
     """
     Net deposits\n
     Net withdrawals
