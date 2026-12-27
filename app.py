@@ -8,6 +8,8 @@ from pathlib import Path
 from os import listdir, getcwd
 from os.path import isfile, join
 
+from enum import Enum
+
 st.set_page_config(layout="wide")
 
 
@@ -49,75 +51,56 @@ def validateInputs():
     return csvFiles
 
 
-def getYearlyNet(dataframe, year):
-    # get yearly deposit withdraw and net for this year
-    df = dataframe.set_index("date")
-    yearGroup = df.groupby(lambda x: x[:4])
-    # get the group that equals year
-    maxYear,maxGroup = (max(yearGroup))#yeargroup impplements iterable
-
-    # net = maxYearGroup['deposit'] - maxYearGroup['withdraw']
-    # st.write(maxYearGroup)
-
-from enum import Enum
-
-
 class TimeScale(Enum):
     """Docstring for TimeScale."""
+
     WEEKLY = "weekly"
     MONTHLY = "monthly"
     YEARLY = "yearly"
 
+
 @st.cache_data
-def getNetDataFrameByTimeScale(dataframe,timeScale: TimeScale):
-    #year,monthly,weekly
-    groupFunc = None 
+def getNetDataFrameByTimeScale(dataframe, timeScale: TimeScale):
+    # year,monthly,weekly
+    groupFunc = None
     match timeScale:
         case TimeScale.MONTHLY:
-            groupFunc = lambda x: x[:7]
+            groupFunc = lambda x: f"{x.year}-{x.month}-01"
         case TimeScale.YEARLY:
-            groupFunc = lambda x: x[:4]
+            groupFunc = lambda x: f"{x.year}-12-31"
 
-    
     net_df = csv_df[["date", "deposit", "withdraw"]].set_index("date")
-    net_df = net_df.groupby(groupFunc).sum()#add all deposits and withdraws for selected timescale
-    net_df['net'] = net_df['deposit'] - net_df['withdraw']
+    net_df = net_df.groupby(
+        groupFunc
+    ).sum()  # add all deposits and withdraws for selected timescale
+    net_df["net"] = net_df["deposit"] - net_df["withdraw"]
     return net_df
 
-def showBarNetChart(df):
+
+def showBarNetChart(df, chartTitle,chartStretch=False):
     hover = alt.selection_point(
-        fields=["date"], 
-        on="mouseover",
-        nearest=True,
-        empty=False
+        fields=["date"], on="mouseover", nearest=True, empty=False
     )
 
     predicate = alt.datum.net > 0
     color = alt.when(predicate).then(alt.value("green")).otherwise(alt.value("darkred"))
     chart = (
-        alt.Chart(df, title="Monthly Net Change")
+        alt.Chart(df, title=chartTitle)
         .mark_bar(size=15)
         .encode(
-            x=alt.X(
-                "date:T",
-                axis=alt.Axis(title="Date")
-            ), 
-            y=alt.Y("net:Q",axis=alt.Axis(title="Net",format="$,.0f")),
-            color=color
+            x=alt.X("date:T", axis=alt.Axis(title="Date")),
+            y=alt.Y("net:Q", axis=alt.Axis(title="Net", format="$,.0f")),
+            color=color,
         )
     )
 
-    
-    text= (
-        alt.Chart(
-            df
-        ).mark_text(
-            dy=alt.expr(alt.expr.if_(alt.datum.net >= 0, -7, 12)),
-            color="white"
-        ).encode(
+    text = (
+        alt.Chart(df)
+        .mark_text(dy=alt.expr(alt.expr.if_(alt.datum.net >= 0, -7, 12)), color="white")
+        .encode(
             x="date:T",
             y="net:Q",
-            text=alt.Text("net:Q",format='$,.0f'),
+            text=alt.Text("net:Q", format="$,.0f"),
         )
     )
 
@@ -125,20 +108,43 @@ def showBarNetChart(df):
         alt.Chart(df)
         .mark_rule()
         .encode(
-            x="yearmonthdate(date)",
-            y="net",
+            x=alt.X(
+                "date:T",
+                axis=alt.Axis(title="Date", format="%b %Y"),
+            ),
+            y="net:Q",
             opacity=alt.condition(hover, alt.value(0.3), alt.value(0)),
             tooltip=[
-                alt.Tooltip("date", title="Date"),
-                alt.Tooltip("net", title="$")
+                alt.Tooltip("date:T", title="Date", format="%b %Y"),
+                alt.Tooltip("net:Q", title="$"),
             ],
         )
         .add_params(hover)
     )
 
-    data_layer = chart + text +tooltips
+    data_layer = chart + text + tooltips
 
-    st.altair_chart(data_layer, width="stretch")
+    st.altair_chart(data_layer, width="stretch" if chartStretch else "content")
+
+def showYearlyChange(df):
+    
+    yearlyNet = getNetDataFrameByTimeScale(dataframe=df, timeScale=TimeScale.YEARLY)
+    yearlyNetBarChartInput = yearlyNet.reset_index(drop=True)
+    yearlyNetBarChartInput["date"] = pd.to_datetime(yearlyNet.index)
+
+    graphCol, tableCol = st.columns(2)
+    
+    with graphCol:
+        showBarNetChart(yearlyNetBarChartInput, "Yearly Net Change",chartStretch=False)
+    with tableCol:
+        st.write(yearlyNet)
+
+def showMonthlyChange(df):
+    monthly_net = getNetDataFrameByTimeScale(df, TimeScale.MONTHLY)
+
+    monthlyNetBarChartInput = pd.DataFrame(monthly_net["net"]).reset_index(drop=True)
+    monthlyNetBarChartInput["date"] = monthly_net["net"].index
+    showBarNetChart(monthlyNetBarChartInput, "Monthly Net Change",chartStretch=True)
 
 
 if len(sys.argv) > 1:
@@ -193,16 +199,14 @@ if len(sys.argv) > 1:
     """
 
     csv_df = csv_df.query("deposit < 1000 | withdraw < 1000 ")
+    csv_df["date"] = pd.to_datetime(csv_df["date"])  # convert str to datetime objects
 
-    mostRecentYear = csv_df["date"].max().split("-")[0]
-    leastRecentYear = csv_df["date"].min().split("-")[0]
-    getYearlyNet(csv_df, mostRecentYear)
+    mostRecentYear = csv_df["date"].max()
+    leastRecentYear = csv_df["date"].min()
 
-    monthly_net = getNetDataFrameByTimeScale(csv_df,TimeScale.MONTHLY)
+    showMonthlyChange(csv_df)
+    showYearlyChange(csv_df)
     
-    monthlyNetBarChartInput = pd.DataFrame(monthly_net["net"]).reset_index(drop=True)
-    monthlyNetBarChartInput["date"] = pd.to_datetime(monthly_net["net"].index)
-    showBarNetChart(monthlyNetBarChartInput)
     """
     Find the top 5 most frequent expenses overall
     """
@@ -212,6 +216,7 @@ if len(sys.argv) > 1:
     net = net.groupby("vendor").sum()
     net["net"] = net["deposit"] - net["withdraw"]
     # st.write(net)
+    
 
     # st.write(net["net"].max())
     """
