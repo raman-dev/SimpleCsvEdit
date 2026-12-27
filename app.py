@@ -77,7 +77,7 @@ def getNetDataFrameByTimeScale(dataframe, timeScale: TimeScale):
     return net_df
 
 
-def showBarNetChart(df, chartTitle,chartStretch=False):
+def showBarNetChart(df, chartTitle="",chartStretch=False):
     hover = alt.selection_point(
         fields=["date"], on="mouseover", nearest=True, empty=False
     )
@@ -89,7 +89,7 @@ def showBarNetChart(df, chartTitle,chartStretch=False):
         .mark_bar(size=15)
         .encode(
             x=alt.X("date:T", axis=alt.Axis(title="Date")),
-            y=alt.Y("net:Q", axis=alt.Axis(title="Net", format="$,.0f")),
+            y=alt.Y("net:Q", axis=alt.Axis(title="", format="$,.0f")),
             color=color,
         )
     )
@@ -126,26 +126,48 @@ def showBarNetChart(df, chartTitle,chartStretch=False):
 
     st.altair_chart(data_layer, width="stretch" if chartStretch else "content")
 
+def getGreenRedMarkdwonFromVal(val):
+    if val >= 0:
+        return f":green-badge[\u2191 {val:.2f}]"
+    return f":red-badge[\u2193 {val:.2f}]"
+
 def showYearlyChange(df):
     
-    yearlyNet = getNetDataFrameByTimeScale(dataframe=df, timeScale=TimeScale.YEARLY)
-    yearlyNetBarChartInput = yearlyNet.reset_index(drop=True)
-    yearlyNetBarChartInput["date"] = pd.to_datetime(yearlyNet.index)
+    yearlyNetRaw = getNetDataFrameByTimeScale(dataframe=df, timeScale=TimeScale.YEARLY)
+    yearlyNet = yearlyNetRaw.reset_index(drop=True)
+    yearlyNet["date"] = pd.to_datetime(yearlyNetRaw.index)
 
     graphCol, tableCol = st.columns(2)
     
-    with graphCol:
-        showBarNetChart(yearlyNetBarChartInput, "Yearly Net Change",chartStretch=False)
+    with graphCol.card(label="Overall Yearly Net"):
+        showBarNetChart(yearlyNet,chartStretch=True)
     with tableCol:
-        st.write(yearlyNet)
+        st.subheader("Overall Yearly Net Table")
+        yearlyNet.columns = yearlyNet.columns.str.title()
+        
+        yearlyNet['Net'] = yearlyNet['Net'].apply(lambda x: getGreenRedMarkdwonFromVal(x))
+        yearlyNet['Date'] = yearlyNet['Date'].apply(lambda x: x.strftime("%Y"))
+        yearlyNet['Deposit'] = yearlyNet['Deposit'].apply(lambda x: f'+{x:.2f}')
+        yearlyNet['Withdraw'] = yearlyNet['Withdraw'].apply(lambda x: f'-{x:.2f}')
+        
+        yearlyNet = yearlyNet[['Date','Deposit','Withdraw','Net']]
+        st.table(yearlyNet)
+        
+        # st.dataframe(
+        #     yearlyNetBarChartInput[['Date','Deposit','Withdraw','Net']],
+        #     column_config={
+        #         'Date':st.column_config.DateColumn(format="Y"),
+        #         'Net':st.column_config.MarkdownColumn("Net")
+        #     },
+        #     hide_index=True
+        # )
 
 def showMonthlyChange(df):
     monthly_net = getNetDataFrameByTimeScale(df, TimeScale.MONTHLY)
 
     monthlyNetBarChartInput = pd.DataFrame(monthly_net["net"]).reset_index(drop=True)
     monthlyNetBarChartInput["date"] = monthly_net["net"].index
-    showBarNetChart(monthlyNetBarChartInput, "Monthly Net Change",chartStretch=True)
-
+    showBarNetChart(monthlyNetBarChartInput, "Overall Monthly Net",chartStretch=True)
 
 if len(sys.argv) > 1:
     # do what?
