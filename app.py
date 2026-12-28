@@ -128,8 +128,8 @@ def showBarNetChart(df, chartTitle="",chartStretch=False):
 
 def getGreenRedMarkdwonFromVal(val):
     if val >= 0:
-        return f":green-badge[\u2191 {val:.2f}]"
-    return f":red-badge[\u2193 {val:.2f}]"
+        return f":green-badge[\u2191 ${val:.2f}]"
+    return f":red-badge[\u2193 ${abs(val):.2f}]"
 
 def showYearlyChange(df):
     
@@ -250,25 +250,40 @@ if len(sys.argv) > 1:
     mostRecentYear = csv_df["date"].max()
     leastRecentYear = csv_df["date"].min()
 
-    
-    #this year
-    yearly,monthly,weekly= st.columns(3)
-    #yearly metric does what
-    #total deposit total withdraw on the year
-    #net if positve should be green if negative red
-    with yearly.card(f"{mostRecentYear.year}"):
-        # latestYearDF = csv_df.query(f"date.dt.year >= {mostRecentYear.year}")
-        lydf = getNetDataFrameByTimeScale(csv_df,TimeScale.YEARLY)
-        recentYearData = lydf.loc[lydf.index.max()]
+    with st.card(f"{mostRecentYear.year}"):
+        #this year
+        yearly,monthly,weekly= st.columns(3)
+        #yearly metric does what
+        #total deposit total withdraw on the year
+        #net if positve should be green if negative red
+        with yearly.card(f"Yearly"):
+            # latestYearDF = csv_df.query(f"date.dt.year >= {mostRecentYear.year}")
+            lydf = getNetDataFrameByTimeScale(csv_df,TimeScale.YEARLY)
+            recentYearData = lydf.loc[lydf.index.max()]
 
-        st.metric("Net",f"${recentYearData['net']}",recentYearData['deposit']-recentYearData['withdraw'])
-    with monthly.card(f"{mostRecentYear.year} Weekly Avg"):
-        # t = getNetDataFrameByTimeScale(csv_df,TimeScale.MONTHLY)
+            st.metric("Net",f"${recentYearData['net']}",recentYearData['deposit']-recentYearData['withdraw'])
+        with monthly.card(f"Monthly Averages"):
+            # t = getNetDataFrameByTimeScale(csv_df,TimeScale.MONTHLY)
+            monthlyWithdrawAvg = recentYearData['withdraw'] // 12
+            monthlyDepositAvg = recentYearData['deposit'] // 12
+            monthlyNetAvg = recentYearData['net'] // 12
+
+            a,b = st.columns(2)
+            with a:
+                st.write("Deposit\n"+getGreenRedMarkdwonFromVal(monthlyDepositAvg))
+            with b:
+                st.write("Withdraw\n"+getGreenRedMarkdwonFromVal(-monthlyWithdrawAvg))
+
+            a,b = st.columns(2)
+            with a:
+                st.write("Monthly Net: ")
+            with b:
+                st.write(getGreenRedMarkdwonFromVal(monthlyNetAvg))
+        ratio = monthlyDepositAvg / monthlyWithdrawAvg
+        st.metric("Deposit : Withdraw Ratio",f"$1 : ${(1/ratio):.2f}",
+                  border=True,
+                  width="content")
         
-        # recentYearMonthData = t.query(f"index.str[:4] == '{mostRecentYear.year}'")
-        # st.write(recentYearMonthData.sum())
-        #i want to average the deposits and expenses 
-        pass
     #overall
 
     showMonthlyChange(csv_df)
