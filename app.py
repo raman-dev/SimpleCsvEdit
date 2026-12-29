@@ -53,7 +53,6 @@ def validateInputs():
 
 class TimeScale(Enum):
     """Docstring for TimeScale."""
-
     WEEKLY = "weekly"
     MONTHLY = "monthly"
     YEARLY = "yearly"
@@ -65,14 +64,12 @@ def getNetDataFrameByTimeScale(dataframe, timeScale: TimeScale):
     groupFunc = None
     match timeScale:
         case TimeScale.MONTHLY:
-            groupFunc = lambda x: f"{x.year}-{x.month}-01"
+            groupFunc = lambda x: datetime(x.year,x.month,1)
         case TimeScale.YEARLY:
-            groupFunc = lambda x: f"{x.year}-12-31"
+            groupFunc = lambda x: datetime(x.year,12,31)
 
-    net_df = csv_df[["date", "deposit", "withdraw"]].set_index("date")
-    net_df = net_df.groupby(
-        groupFunc
-    ).sum()  # add all deposits and withdraws for selected timescale
+    net_df = dataframe[["date", "deposit", "withdraw"]].set_index("date")
+    net_df = net_df.groupby(by=groupFunc).sum()  # add all deposits and withdraws for selected timescale
     net_df["net"] = net_df["deposit"] - net_df["withdraw"]
     return net_df
 
@@ -152,15 +149,6 @@ def showYearlyChange(df):
         
         yearlyNet = yearlyNet[['Date','Deposit','Withdraw','Net']]
         st.table(yearlyNet)
-        
-        # st.dataframe(
-        #     yearlyNetBarChartInput[['Date','Deposit','Withdraw','Net']],
-        #     column_config={
-        #         'Date':st.column_config.DateColumn(format="Y"),
-        #         'Net':st.column_config.MarkdownColumn("Net")
-        #     },
-        #     hide_index=True
-        # )
 
 def showMonthlyChange(df):
     monthly_net = getNetDataFrameByTimeScale(df, TimeScale.MONTHLY)
@@ -192,6 +180,93 @@ def showExpenseTables(df,n):
 
     with maxExpCol.card(label="Overall Largest Expenses"):
         st.table(nLargestExpense)
+    
+
+def showAvgCardByTimeFrame(col,yearDataFrame,timeScale: TimeScale,startDate:datetime=None,endDate:datetime=None):
+    periods = 0
+    periodName = timeScale.value.title()
+
+    match timeScale:
+        case TimeScale.MONTHLY:
+            periods = 12 
+        case TimeScale.WEEKLY:
+            periods = 52
+
+    if not startDate is None and not endDate is None and type(startDate) == datetime and type(endDate) == datetime:
+        #change period calculation depending on time scale 
+        #calculate months elapsed between startDate to endDate
+        # ay-am-ad
+        # by-bm-bd
+        if startDate.year == endDate.year:
+            if timeScale == TimeScale.MONTHLY:
+                periods = endDate.month - startDate.month
+        else:
+            if timeScale == TimeScale.MONTHLY:
+                periods = endDate.month + (12 - startDate.month) + (endDate.year - startDate.year - 1) * 12
+            else:
+                #weekly is going to be what?
+                diff = endDate - startDate
+                st.write(diff)
+                pass 
+
+    with col.card(f"{periodName} Averages"):
+        # t = getNetDataFrameByTimeScale(csv_df,TimeScale.MONTHLY)
+        withdrawAvg = yearDataFrame['withdraw'].sum() // periods
+        depositAvg = yearDataFrame['deposit'].sum() // periods
+        netAvg = yearDataFrame['net'].sum() // periods
+
+        # st.write(withdrawAvg)
+        # st.write(depositAvg)
+        # st.write(netAvg)
+
+        a,b = st.columns(2)
+        with a:
+            with st.container(gap=None):
+                st.write("Deposit ")
+                st.write(getGreenRedMarkdwonFromVal(depositAvg))
+        with b:
+            with st.container(gap=None):
+                st.write("Withdraw")
+                st.write(getGreenRedMarkdwonFromVal(-withdrawAvg))
+        st.divider(gap=None)
+        a,b = st.columns(2)
+        with a:
+            st.write(f"{periodName} Net: ")
+        with b:
+            st.write(getGreenRedMarkdwonFromVal(netAvg))
+
+def summaryByTimeRange(dfIn,startDate: datetime,endDate: datetime):
+    #filter the df by startDate,endDate
+    #how do i want to parse dates?
+    if startDate is None or type(startDate) != datetime:
+        raise ValueError("startDate must be of type datetime and must not be None")
+    if endDate is None or type(endDate) != datetime:
+        raise ValueError("endDate must be of type datetime and must not be None")
+
+    df = dfIn[(dfIn['date'] >= startDate) & (dfIn['date'] <= endDate)]
+
+    with st.card(f"{startDate.date()} to {endDate.date()}"):
+        #this year
+        yearly,monthly,weekly= st.columns(3)
+        #yearly metric does what
+        #total deposit total withdraw on the year
+        #net if positve should be green if negative red
+        with yearly.card(f"Yearly"):
+            lydf = getNetDataFrameByTimeScale(df,TimeScale.YEARLY)
+            yearDataFrame = lydf[(lydf.index >= startDate) & (lydf.index <= max(endDate,lydf.index.max()))]
+            # st.write(lydf)
+            # yearDataFrame = lydf.loc[lydf.index.max()]
+
+            st.metric("Net",f"${yearDataFrame['net'].mean()}",
+                      f"{(yearDataFrame['deposit'].mean() - yearDataFrame['withdraw'].mean()):.2f}")
+        
+        showAvgCardByTimeFrame(monthly,yearDataFrame,TimeScale.MONTHLY)
+        showAvgCardByTimeFrame(weekly,yearDataFrame,TimeScale.WEEKLY)
+        
+        ratio = yearDataFrame['deposit'].mean() / yearDataFrame['withdraw'].mean()
+        st.metric("Deposit : Withdraw Ratio",f"$1 : ${(1/ratio):.2f}",
+                    border=True,
+                    width="content")
     
 if len(sys.argv) > 1:
     # do what?
@@ -242,47 +317,48 @@ if len(sys.argv) > 1:
                             if negative  red   bar
 
         weekly, yearly
+
+
+        startDate, endDate 
+
+
     """
 
-    csv_df = csv_df.query("deposit < 1000 | withdraw < 1000 ")
+    csv_df = csv_df[(csv_df['deposit'] < 1000) | (csv_df['withdraw'] < 1000)]
     csv_df["date"] = pd.to_datetime(csv_df["date"])  # convert str to datetime objects
 
-    mostRecentYear = csv_df["date"].max()
-    leastRecentYear = csv_df["date"].min()
+    mostRecentYear = csv_df["date"].max().to_pydatetime()
+    leastRecentYear = csv_df["date"].min().to_pydatetime()
 
-    with st.card(f"{mostRecentYear.year}"):
-        #this year
-        yearly,monthly,weekly= st.columns(3)
-        #yearly metric does what
-        #total deposit total withdraw on the year
-        #net if positve should be green if negative red
-        with yearly.card(f"Yearly"):
-            # latestYearDF = csv_df.query(f"date.dt.year >= {mostRecentYear.year}")
-            lydf = getNetDataFrameByTimeScale(csv_df,TimeScale.YEARLY)
-            recentYearData = lydf.loc[lydf.index.max()]
+    """
+        get lowest date with mostRecentYear 
 
-            st.metric("Net",f"${recentYearData['net']}",recentYearData['deposit']-recentYearData['withdraw'])
-        with monthly.card(f"Monthly Averages"):
-            # t = getNetDataFrameByTimeScale(csv_df,TimeScale.MONTHLY)
-            monthlyWithdrawAvg = recentYearData['withdraw'] // 12
-            monthlyDepositAvg = recentYearData['deposit'] // 12
-            monthlyNetAvg = recentYearData['net'] // 12
+    """
+    # csv_df["date"].
+    mostRecentYearEarliestDate = csv_df['date'].where(
+            cond=lambda x: x.dt.year == mostRecentYear.year
+        ).dropna().min().to_pydatetime()
 
-            a,b = st.columns(2)
-            with a:
-                st.write("Deposit\n"+getGreenRedMarkdwonFromVal(monthlyDepositAvg))
-            with b:
-                st.write("Withdraw\n"+getGreenRedMarkdwonFromVal(-monthlyWithdrawAvg))
+    summaryByTimeRange(csv_df,mostRecentYearEarliestDate,mostRecentYear)
+    summaryByTimeRange(csv_df,leastRecentYear,mostRecentYear)
+    # with st.card(f"{mostRecentYear.year}"):
+    #     #this year
+    #     yearly,monthly,weekly= st.columns(3)
+    #     #yearly metric does what
+    #     #total deposit total withdraw on the year
+    #     #net if positve should be green if negative red
+    #     with yearly.card(f"Yearly"):
+    #         # latestYearDF = csv_df.query(f"date.dt.year >= {mostRecentYear.year}")
+    #         lydf = getNetDataFrameByTimeScale(csv_df,TimeScale.YEARLY)
+    #         yearDataFrame = lydf.loc[lydf.index.max()]
 
-            a,b = st.columns(2)
-            with a:
-                st.write("Monthly Net: ")
-            with b:
-                st.write(getGreenRedMarkdwonFromVal(monthlyNetAvg))
-        ratio = monthlyDepositAvg / monthlyWithdrawAvg
-        st.metric("Deposit : Withdraw Ratio",f"$1 : ${(1/ratio):.2f}",
-                  border=True,
-                  width="content")
+    #         st.metric("Net",f"${yearDataFrame['net']}",yearDataFrame['deposit']-yearDataFrame['withdraw'])
+    #     showAvgCardByTimeFrame(monthly,yearDataFrame,TimeScale.MONTHLY)
+    #     showAvgCardByTimeFrame(weekly,yearDataFrame,TimeScale.WEEKLY)
+    #     ratio = yearDataFrame['deposit'] / yearDataFrame['withdraw']
+    #     st.metric("Deposit : Withdraw Ratio",f"$1 : ${(1/ratio):.2f}",
+    #               border=True,
+    #               width="content")
         
     #overall
 
