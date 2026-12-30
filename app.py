@@ -200,15 +200,20 @@ def showAvgCardByTimeFrame(col,yearDataFrame,timeScale: TimeScale,startDate:date
         if startDate.year == endDate.year:
             if timeScale == TimeScale.MONTHLY:
                 periods = endDate.month - startDate.month
+            else:
+                diff = endDate - startDate
+                periods = diff.days // 7 
         else:
             if timeScale == TimeScale.MONTHLY:
                 periods = endDate.month + (12 - startDate.month) + (endDate.year - startDate.year - 1) * 12
             else:
                 #weekly is going to be what?
                 diff = endDate - startDate
-                st.write(diff)
-                pass 
-
+                #using datetime subtraction you need to do seconds to weeks and months conversion
+                #better way?
+                #
+                periods = diff.days // 7
+        periods = max(1,periods)
     with col.card(f"{periodName} Averages"):
         # t = getNetDataFrameByTimeScale(csv_df,TimeScale.MONTHLY)
         withdrawAvg = yearDataFrame['withdraw'].sum() // periods
@@ -245,7 +250,12 @@ def summaryByTimeRange(dfIn,startDate: datetime,endDate: datetime):
 
     df = dfIn[(dfIn['date'] >= startDate) & (dfIn['date'] <= endDate)]
 
-    with st.card(f"{startDate.date()} to {endDate.date()}"):
+    title = ""
+    if endDate.year == startDate.year:
+        title = f"Year {endDate.year}"
+    else:
+        title = f"Overall from {startDate.year} to {endDate.year}"
+    with st.card(title):
         #this year
         yearly,monthly,weekly= st.columns(3)
         #yearly metric does what
@@ -260,8 +270,8 @@ def summaryByTimeRange(dfIn,startDate: datetime,endDate: datetime):
             st.metric("Net",f"${yearDataFrame['net'].mean()}",
                       f"{(yearDataFrame['deposit'].mean() - yearDataFrame['withdraw'].mean()):.2f}")
         
-        showAvgCardByTimeFrame(monthly,yearDataFrame,TimeScale.MONTHLY)
-        showAvgCardByTimeFrame(weekly,yearDataFrame,TimeScale.WEEKLY)
+        showAvgCardByTimeFrame(monthly,yearDataFrame,TimeScale.MONTHLY,startDate,endDate)
+        showAvgCardByTimeFrame(weekly,yearDataFrame,TimeScale.WEEKLY,startDate,endDate)
         
         ratio = yearDataFrame['deposit'].mean() / yearDataFrame['withdraw'].mean()
         st.metric("Deposit : Withdraw Ratio",f"$1 : ${(1/ratio):.2f}",
