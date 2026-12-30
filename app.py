@@ -267,7 +267,7 @@ def summaryByTimeRange(dfIn,startDate: datetime,endDate: datetime):
             # st.write(lydf)
             # yearDataFrame = lydf.loc[lydf.index.max()]
 
-            st.metric("Net",f"${yearDataFrame['net'].mean()}",
+            st.metric("Net",f"${yearDataFrame['net'].mean():.2f}",
                       f"{(yearDataFrame['deposit'].mean() - yearDataFrame['withdraw'].mean()):.2f}")
         
         showAvgCardByTimeFrame(monthly,yearDataFrame,TimeScale.MONTHLY,startDate,endDate)
