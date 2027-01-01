@@ -337,7 +337,8 @@ if len(sys.argv) > 1:
 
     mostRecentYear = csv_df["date"].max().to_pydatetime()
     leastRecentYear = csv_df["date"].min().to_pydatetime()
-
+    st.write(leastRecentYear)
+    st.write(mostRecentYear)
     """
         get lowest date with mostRecentYear 
 
@@ -372,8 +373,9 @@ if len(sys.argv) > 1:
 
     showMonthlyChange(csv_df)
     showYearlyChange(csv_df)
-    
-    
+    dateRange = st.date_input("Date Range",value=(leastRecentYear,mostRecentYear),min_value=leastRecentYear,max_value=mostRecentYear)
+    st.write(dateRange)
+    st.divider()
     #Find the top 5 most frequent expenses overall
     nMost = st.slider("N Most Frequent/Largest",
                       width=320,
