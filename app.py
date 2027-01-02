@@ -300,37 +300,36 @@ if len(sys.argv) > 1:
     # grab all csvs
     # csv_df = pd.read_csv(fpath,header=0)
     #Removed any deposits and withdraws more than 1000
-    """
-    Notes   
+    # Notes   
 
-        create a dataframe like this 
-        date     deposit     withdraw
-        2026 01    some_val   some_val
-        2026 02     
-        2026 03
+    #     create a dataframe like this 
+    #     date     deposit     withdraw
+    #     2026 01    some_val   some_val
+    #     2026 02     
+    #     2026 03
 
-        ----------------- 
-        year(most recent submitted)   | monthly avg      | weekly avg
-        deposit | withdraw            | deposit  exp     | deposit  exp 
-        net: + $some_dollar amount    | avg_m    avg_m   | avg_w    avg_w
+    #     ----------------- 
+    #     year(most recent submitted)   | monthly avg      | weekly avg
+    #     deposit | withdraw            | deposit  exp     | deposit  exp 
+    #     net: + $some_dollar amount    | avg_m    avg_m   | avg_w    avg_w
 
-        overall(from submitted data)                       
-        avg yearly                    |monthly avg       |weekly avg
-        deposit withdraw              |deposit exp       |avg_w  avg_w
-        net:                                              
+    #     overall(from submitted data)                       
+    #     avg yearly                    |monthly avg       |weekly avg
+    #     deposit withdraw              |deposit exp       |avg_w  avg_w
+    #     net:                                              
 
-        graph of what?
+    #     graph of what?
 
-        this year monthly net if positive green bar 
-                            if negative  red   bar
+    #     this year monthly net if positive green bar 
+    #                         if negative  red   bar
 
-        weekly, yearly
-
-
-        startDate, endDate 
+    #     weekly, yearly
 
 
-    """
+    #     startDate, endDate 
+
+
+    
 
     csv_df = csv_df[(csv_df['deposit'] < 1000) | (csv_df['withdraw'] < 1000)]
     csv_df["date"] = pd.to_datetime(csv_df["date"])  # convert str to datetime objects
@@ -350,26 +349,6 @@ if len(sys.argv) > 1:
 
     summaryByTimeRange(csv_df,mostRecentYearEarliestDate,mostRecentYear)
     summaryByTimeRange(csv_df,leastRecentYear,mostRecentYear)
-    # with st.card(f"{mostRecentYear.year}"):
-    #     #this year
-    #     yearly,monthly,weekly= st.columns(3)
-    #     #yearly metric does what
-    #     #total deposit total withdraw on the year
-    #     #net if positve should be green if negative red
-    #     with yearly.card(f"Yearly"):
-    #         # latestYearDF = csv_df.query(f"date.dt.year >= {mostRecentYear.year}")
-    #         lydf = getNetDataFrameByTimeScale(csv_df,TimeScale.YEARLY)
-    #         yearDataFrame = lydf.loc[lydf.index.max()]
-
-    #         st.metric("Net",f"${yearDataFrame['net']}",yearDataFrame['deposit']-yearDataFrame['withdraw'])
-    #     showAvgCardByTimeFrame(monthly,yearDataFrame,TimeScale.MONTHLY)
-    #     showAvgCardByTimeFrame(weekly,yearDataFrame,TimeScale.WEEKLY)
-    #     ratio = yearDataFrame['deposit'] / yearDataFrame['withdraw']
-    #     st.metric("Deposit : Withdraw Ratio",f"$1 : ${(1/ratio):.2f}",
-    #               border=True,
-    #               width="content")
-        
-    #overall
 
     showMonthlyChange(csv_df)
     showYearlyChange(csv_df)
